@@ -1,0 +1,344 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;600;800&family=Baloo+Tamma+2:wght@400;600;800&display=swap"><title>BusTrace AI</title><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#eef2ef;color:#14261f}
+header{background:#0f4c3a;color:#ffb000;padding:16px}h1{margin:0}header p{margin:0;color:#fff}
+main{max-width:760px;margin:auto;padding:12px}section{background:#fff;border-radius:8px;padding:14px;margin-bottom:12px}
+input,select,textarea,button{font:inherit;padding:9px;margin:3px 0;border:1px solid #9ab;border-radius:6px;max-width:100%}
+button{background:#0f4c3a;color:#fff;cursor:pointer}#map{height:300px}.card{border-left:6px solid #ffb000;padding-left:10px;margin:10px 0}small{color:#456}
+body{background:#0b1430;color:#e8eeff}header{background:linear-gradient(120deg,#14225a,#4b2a8f);color:#4fe3ff}
+section{background:#152049;border:1px solid #2c3b7a;border-radius:14px}input,select,textarea{background:#0b1430;color:#fff}
+button{background:#4fe3ff;color:#08102a;border:0;font-weight:600}small{color:#b7c4ee}.card{border-color:#a77bff}#msg{color:#08102a}
+body.gate main>section:not(#auth),body.gate main>p:not(#msg),body.gate main>small{display:none}body.gate #auth{max-width:360px;margin:8vh auto}body.gate #auth input,body.gate #auth button{width:100%;box-sizing:border-box}#out{display:inline-block}#out[hidden]{display:none}
+body{font-family:'Baloo 2','Baloo Tamma 2',system-ui,sans-serif;background:radial-gradient(circle at 10% 0,#2a1b66,transparent 45%),radial-gradient(circle at 100% 40%,#06415c,transparent 45%),#090f26;background-attachment:fixed;min-height:100vh}
+header{background:none;text-align:center;padding:22px 16px 4px}h1{font-size:2.6rem;font-weight:800;line-height:1.1;color:#fff}header p{color:#4fe3ff}
+h2{margin:0 0 8px;font-size:1.25rem}main{padding:14px}
+.road{position:relative;height:40px;max-width:420px;margin:8px auto}.road:before{content:'';position:absolute;left:0;right:0;top:26px;border-top:4px dashed #a77bff}
+.road i{position:absolute;top:20px;width:16px;height:16px;border-radius:50%;background:#090f26;border:4px solid #4fe3ff;box-sizing:border-box}
+.road span{position:absolute;top:0;font-size:26px;animation:drive 7s linear infinite}@keyframes drive{from{left:92%}to{left:0}}
+@media(prefers-reduced-motion:reduce){.road span{animation:none;left:45%}}
+section{background:rgba(32,44,100,.55);border:1px solid rgba(140,160,255,.25);backdrop-filter:blur(12px);border-radius:20px;padding:18px;box-shadow:0 12px 30px #0006}
+input,select,textarea{border:1px solid #4153a0;border-radius:12px;padding:11px}input:focus,select:focus,button:focus-visible{outline:3px solid #a77bff}
+button{border-radius:12px;padding:10px 16px;background:linear-gradient(100deg,#4fe3ff,#b69aff);transition:transform .15s}button:hover{transform:translateY(-2px)}
+#map{height:340px;border-radius:14px;overflow:hidden}
+.card{border:0;background:#0d1538;border-radius:14px;padding:12px;display:flow-root}
+.meter{float:right;width:62px;height:62px;margin-left:10px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--v)*1%),#2b376e 0)}
+.meter b{width:48px;height:48px;border-radius:50%;background:#0d1538;display:grid;place-items:center;font-size:.9rem}
+#msg{border-radius:12px;padding:0 12px}#msg:empty{display:none}
+h1{background:linear-gradient(90deg,#4fe3ff,#fff,#ff8fd8);-webkit-background-clip:text;background-clip:text;color:transparent}
+#fav,#near,#qr,#voice,#share,#seen{width:calc(33.3% - 6px);min-height:64px;margin:3px;background:#23316e;color:#fff;border:1px solid #5a6fd0}
+.who{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.who>*{flex:1;min-width:90px}.who input{width:100%;box-sizing:border-box;font-size:1.4rem;text-align:center}
+.big{font-size:3rem;font-weight:800;margin:0;color:#3ee68a}section{border-top:3px solid #7d6bff}
+</style><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<body class="gate"><header><h1>BusTrace AI</h1><p data-t="tag">Track your bus. Predict your boarding.</p>
+<select id="lang" aria-label="Language"><option value="en">English</option><option value="kn">ಕನ್ನಡ</option><option value="hi">हिन्दी</option></select><div class="road" aria-hidden="true"><i style="left:0"></i><i style="left:48%"></i><i style="right:0"></i><span>🚌</span></div></header>
+<main>
+<section id="auth"><h2 data-t="login">Log in</h2><input id="u" placeholder="username" aria-label="Username"> <input id="p" type="password" placeholder="password" aria-label="Password">
+<button id="in" data-t="login">Log in</button> <button id="up" data-t="signup">Sign up</button><button id="guest">Continue without login</button> <button id="out" hidden>Log out</button><div id="panel"></div></section>
+<p><small data-t="demo">Sample data for demonstration</small><br><small>Browser demo: data stays on this device.</small></p>
+<section><h2 data-t="num">Track by bus number</h2><input id="no" value="KA00DEMO01" aria-label="Bus number"> <button id="track" data-t="go">Track</button></section>
+<section><button id="fav">Save favourite</button> <button id="near">Nearby stops</button> <button id="qr">Show QR code</button> <button id="voice">Speak bus number</button> <button id="share">Share trip</button> <button id="seen">I saw this bus</button><div id="extra"></div><div id="favs"></div></section>
+<section><h2>Bus pass and safety</h2><select id="pt" aria-label="Pass type"><option>student</option><option>general</option></select> <input id="pd" placeholder="Expiry DD-MM-YYYY" aria-label="Pass expiry"> <input id="pc" value="Bengaluru" aria-label="Pass city"> <button id="ps">Save pass</button> <label><input type="checkbox" id="po"> Pass-only</label><div id="pi"></div>
+<input id="tn" placeholder="Trusted contact name" aria-label="Contact name"> <input id="tp" placeholder="Contact phone" aria-label="Contact phone"> <button id="ts">Save contact</button><div id="ti"></div></section>
+<section><h2 data-t="plan">Plan a journey</h2><select id="city" aria-label="City"></select> <select id="from" aria-label="From"></select> <select id="to" aria-label="To"></select> <button id="find" data-t="find">Find buses</button><div id="plan"></div></section>
+<section><div id="map"></div><div id="info" aria-live="polite"></div></section>
+<section><h2>👥 Who’s boarding?</h2><div class="who"><label>🧍 People<input type="number" id="w1" min="1" max="6" value="1"></label><label>🧳 Bags<input type="number" id="w2" min="0" max="4" value="0"></label><label>♿ Wheelchair<input type="number" id="w3" min="0" max="2" value="0"></label></div>
+<h2>🎯 Did you get on?</h2><select id="ms" aria-label="Your stop"></select><div class="who"><button id="yes">✅ Yes, I boarded</button><button id="no2">❌ No, I couldn’t</button><button id="skip">🚏 Bus didn’t stop</button></div><div id="score"></div></section>
+<p id="msg" role="status" style="position:sticky;bottom:0;background:#ffb000"></p>
+<small>Demo routes and estimates are samples. Arrival times are rough. Alert counts do not guarantee safety.</small></main>
+<script>
+// In-browser stand-in for the Node server (demo only, not secure).
+function call(method,url,body,auth){
+ const [path,qs]=url.split('?'), routes=[];
+ const app={use(){},listen(){},get(p,...h){routes.push(['GET',p,h])},post(p,...h){routes.push(['POST',p,h])}};
+ const express=()=>app; express.json=express.static=()=>null;
+ const hex=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16)};
+ const crypto={randomBytes:()=>({toString:()=>Math.random().toString(16).slice(2)}),scryptSync:(p,s)=>({toString:()=>hex(s+p)}),
+  createHmac:(a,k)=>({update:v=>({digest:()=>hex(k+v)})})};
+ const fs={readFileSync(){const d=localStorage.bt;if(!d)throw 0;return d},writeFileSync(f,d){localStorage.bt=d}};
+ const boarding=(()=>{const module={};
+// Explainable rule-based boarding chance (no ML).
+// Base by crowd: Empty 95, Moderate 75, Crowded 40, Full 5.
+// Waiting > spaces left: -30. Waiting > half of spaces left: -15.
+// Historically busy stop in this hour: -15. Result is clamped to 0..100.
+const BASE = { Empty: 95, Moderate: 75, Crowded: 40, Full: 5 };
+const USED = { Empty: 0.2, Moderate: 0.6, Crowded: 0.9, Full: 1 };
+module.exports = function boarding({ crowd, capacity, waiting, busy, need = 1 }) {
+  const left = Math.round(capacity * (1 - USED[crowd]));
+  let chance = BASE[crowd];
+  const reasons = [`Bus is reported ${crowd}`, `${waiting} waiting, about ${left} spaces left`];
+  if (waiting > left) chance -= 30; else if (waiting > 0.5 * left) chance -= 15;
+  if (busy) { chance -= 15; reasons.push('This stop is usually busy at this hour'); }
+  // Group or luggage: -5 per extra space; capped at 10 if it cannot fit.
+  if (need > 1) { chance -= (need - 1) * 5; reasons.push(`You need ${need} spaces`); }
+  if (need > left) chance = Math.min(chance, 10);
+  chance = Math.max(0, Math.min(100, chance));
+  const label = chance >= 70 ? 'High' : chance >= 40 ? 'Medium' : 'Low';
+  return { chance, label, reasons, advice: chance >= 40 ? 'Wait for this bus' : 'Take another bus' };
+};
+
+ return module.exports})();
+ const require=n=>({express,crypto,fs,'./boarding':boarding}[n]), process={env:{SECRET:'demo'}}, setInterval=()=>({unref(){}});
+{
+const express = require('express'), crypto = require('crypto'), fs = require('fs');
+const boarding = require('./boarding');
+const app = express(); app.use(express.json({ limit: '10kb' }));
+const SECRET = process.env.SECRET || crypto.randomBytes(32).toString('hex');
+const hash = (p, s = crypto.randomBytes(8).toString('hex')) => s + ':' + crypto.scryptSync(p, s, 32).toString('hex');
+const sign = v => crypto.createHmac('sha256', SECRET).update(v).digest('hex');
+const stop = (name, lat, lng) => ({ name: name + ' (demo)', lat, lng });
+const seed = () => ({
+  users: ['driver', 'officer', 'admin'].map(r => ({ name: r, role: r, pass: hash('demo1234') })),
+  routes: [
+    { id: 1, name: 'Route 1 (demo)', city: 'Bengaluru', stops: [stop('Majestic', 12.9767, 77.5713), stop('Lalbagh', 12.9507, 77.5848), stop('Jayanagar', 12.925, 77.5938)] },
+    { id: 2, name: 'Route 2 (demo)', city: 'Bengaluru', stops: [stop('Jayanagar', 12.925, 77.5938), stop('Banashankari', 12.9255, 77.5468)] },
+    { id: 3, name: 'Route 3 (demo)', city: 'Mysuru', stops: [stop('City Bus Stand', 12.3087, 76.6531), stop('Chamundi Hill', 12.2724, 76.6707)] }],
+  buses: [['KA00DEMO01', 1, '', 'Moderate'], ['KA09AB1234', 1, 'driver', 'Empty'], ['KA01DEMO02', 2, '', 'Crowded'], ['KA09DEMO03', 3, '', 'Empty']]
+    .map(([no, route, driver, crowd]) => ({ no, route, driver, crowd, capacity: 50, active: false, pos: null })),
+  alerts: [], notices: [], waiting: [], history: {}
+});
+let db; try { db = JSON.parse(fs.readFileSync('data.json')); } catch { db = seed(); }
+const save = () => fs.writeFileSync('data.json', JSON.stringify(db));
+const fail = (res, msg, code = 400) => res.status(code).json({ error: msg });
+const text = (v, n = 200) => String(v ?? '').trim().slice(0, n);
+
+const auth = (...roles) => (req, res, next) => {
+  const [name, exp, sig] = (req.headers.authorization || '').split('|');
+  const u = db.users.find(x => x.name === name);
+  if (!u || sig !== sign(name + '|' + exp) || Date.now() > +exp) return fail(res, 'Please log in', 401);
+  if (roles.length && !roles.includes(u.role)) return fail(res, 'Not allowed for your role', 403);
+  req.user = u; next();
+};
+const hits = new Map(); setInterval(() => hits.clear(), 60000).unref();
+const session = u => { const v = u.name + '|' + (Date.now() + 864e5); return { token: v + '|' + sign(v), role: u.role, name: u.name }; };
+const addUser = (b, role) => {
+  const name = text(b.name, 30), pw = String(b.password || '');
+  if (!/^\w{3,30}$/.test(name) || pw.length < 8 || pw.length > 100) return 'Username: 3+ letters or digits. Password: 8+ characters';
+  if (db.users.some(u => u.name === name)) return 'Username is taken';
+  const u = { name, role, pass: hash(pw) }; db.users.push(u); save(); return u;
+};
+app.post(['/api/login', '/api/signup'], (req, res) => {
+  const n = (hits.get(req.ip) || 0) + 1; hits.set(req.ip, n);
+  if (n > 20) return fail(res, 'Too many attempts, wait a minute', 429);
+  if (req.path === '/api/signup') { const u = addUser(req.body, 'passenger'); return u.name ? res.json(session(u)) : fail(res, u); }
+  const u = db.users.find(x => x.name === req.body.name);
+  if (!u || hash(String(req.body.password), u.pass.split(':')[0]) !== u.pass) return fail(res, 'Wrong username or password', 401);
+  res.json(session(u));
+});
+
+// Position: real GPS if the journey is live, otherwise the demo bus is simulated.
+function view(bus, need = 1) {
+  const r = db.routes.find(x => x.id === bus.route), s = r.stops;
+  let pos = bus.pos, status = bus.active ? (!pos ? 'Offline' : Date.now() - pos.at > 30000 ? 'Stale' : 'Live') : 'Not started';
+  if (bus.no === 'KA00DEMO01' && !bus.active) {
+    const t = (Date.now() / 60000) % (s.length - 1), i = Math.floor(t), f = t - i;
+    pos = { lat: s[i].lat + f * (s[i + 1].lat - s[i].lat), lng: s[i].lng + f * (s[i + 1].lng - s[i].lng), at: Date.now() };
+    status = 'Simulated';
+  }
+  const hour = new Date(Date.now() + 19800000).getUTCHours(); // IST
+  const stops = s.map(p => {
+    const waiting = db.waiting.filter(w => w.stop === p.name && Date.now() - w.at < 900000).length;
+    const km = pos && Math.hypot(p.lat - pos.lat, (p.lng - pos.lng) * 0.975) * 111;
+    return { ...p, eta: pos ? Math.ceil(km / 18 * 60) : null,
+      ...boarding({ crowd: bus.crowd, capacity: bus.capacity, waiting, need, busy: (db.history[p.name + '@' + hour] || 0) >= 5 }) };
+  });
+  // Phantom bus check: evidence score, never claims a cancellation.
+  const seen = (db.confirms || []).filter(c => c.bus === bus.no && Date.now() - c.at < 1800000).length;
+  const fresh = bus.active && bus.pos && Date.now() - bus.pos.at < 30000;
+  const score = (bus.active ? 40 : 0) + (fresh ? 40 : 0) + Math.min(seen * 10, 20);
+  const broken = db.alerts.some(a => a.bus === bus.no && a.type === 'Breakdown' && !a.done);
+  const verdict = broken ? 'Possible Service Disruption' : score >= 70 ? 'Verified Operating' : score >= 40 ? 'Likely Operating' : 'Unverified';
+  const reality = `${verdict}, ${score}/100. Journey started: ${bus.active ? 'yes' : 'no'}. Fresh GPS: ${fresh ? 'yes' : 'no'}. Passenger sightings: ${seen}.`;
+  return { reality, no: bus.no, route: r.name, city: r.city, crowd: bus.crowd, status, pos, stops,
+    alerts: db.alerts.filter(a => a.bus === bus.no && !a.done).length,
+    notices: db.notices.filter(n => !n.bus || n.bus === bus.no).map(n => n.text) };
+}
+const spaces = req => Math.min(12, Math.max(1, parseInt(req.query.need) || 1));
+app.get('/api/score', (req, res) => { const o = db.outcomes || []; res.json({ total: o.length, right: o.filter(x => x.right).length }); });
+app.post('/api/outcome', auth('passenger'), (req, res) => {
+  const { bus, boarded, chance } = req.body;
+  if (!db.buses.some(b => b.no === bus) || typeof boarded !== 'boolean' || !(chance >= 0 && chance <= 100)) return fail(res, 'Check the bus and stop');
+  db.outcomes = (db.outcomes || []).filter(x => x.user !== req.user.name || x.bus !== bus || Date.now() - x.at > 1800000);
+  db.outcomes.push({ user: req.user.name, bus, right: (chance >= 40) === boarded, at: Date.now() }); save(); res.json({ ok: true });
+});
+app.get('/api/stops', (req, res) => res.json(db.routes.map(r => ({ city: r.city, stops: r.stops.map(s => s.name), points: r.stops }))));
+app.get('/api/bus/:no', (req, res) => {
+  const b = db.buses.find(x => x.no === req.params.no.toUpperCase());
+  b ? res.json(view(b, spaces(req))) : fail(res, 'No bus with that number', 404);
+});
+app.get('/api/plan', (req, res) => {
+  const { from, to, city } = req.query, out = [];
+  const routes = db.routes.filter(r => r.city === city);
+  const has = (r, a, b) => { const n = r.stops.map(s => s.name); return n.includes(a) && n.includes(b) && a !== b; };
+  const on = r => db.buses.filter(b => b.route === r.id).map(b => view(b, spaces(req)));
+  const leg = (v, at) => ({ no: v.no, at, ...v.stops.find(s => s.name === at), alerts: v.alerts });
+  for (const a of routes) {
+    if (has(a, from, to)) on(a).forEach(v => out.push({ legs: [leg(v, from)] }));
+    else for (const b of routes) for (const s of a.stops)
+      if (a !== b && has(a, from, s.name) && has(b, s.name, to))
+        for (const x of on(a)) for (const y of on(b)) out.push({ legs: [leg(x, from), leg(y, s.name)] });
+  }
+  res.json(out.sort((p, q) => q.legs[0].chance - p.legs[0].chance));
+});
+
+app.post('/api/wait', auth('passenger'), (req, res) => {
+  const name = text(req.body.stop, 60);
+  if (!db.routes.some(r => r.stops.some(s => s.name === name))) return fail(res, 'Unknown stop');
+  db.waiting = db.waiting.filter(w => w.user !== req.user.name && Date.now() - w.at < 900000);
+  db.waiting.push({ user: req.user.name, stop: name, at: Date.now() });
+  const key = name + '@' + new Date(Date.now() + 19800000).getUTCHours();
+  db.history[key] = (db.history[key] || 0) + 1; save(); res.json({ ok: true });
+});
+const alert = (user, type, bus, note) => { db.alerts.push({ id: db.alerts.length + 1, user, type, bus: text(bus, 20), note: text(note), at: new Date().toISOString(), done: false }); save(); };
+app.post('/api/confirm', auth('passenger'), (req, res) => {
+  const bus = text(req.body.bus, 20);
+  db.confirms = (db.confirms || []).filter(c => c.user !== req.user.name || c.bus !== bus);
+  db.confirms.push({ user: req.user.name, bus, at: Date.now() }); save(); res.json({ ok: true });
+});
+app.post('/api/report', auth('passenger'), (req, res) => {
+  alert(req.user.name, ['SOS', 'Skipped stop'].includes(req.body.type) ? req.body.type : 'Incident', req.body.bus, req.body.note); res.json({ ok: true });
+});
+app.post('/api/driver', auth('driver'), (req, res) => {
+  const b = db.buses.find(x => x.driver === req.user.name); if (!b) return fail(res, 'No bus assigned to you');
+  const { action, lat, lng, crowd, note } = req.body;
+  if (action === 'start' || action === 'end') { b.active = action === 'start'; b.pos = null; alert(req.user.name, 'Journey ' + action, b.no, ''); db.alerts.at(-1).done = true; }
+  else if (action === 'gps' && Number.isFinite(lat) && Number.isFinite(lng) && b.active) b.pos = { lat, lng, at: Date.now() };
+  else if (action === 'crowd' && ['Empty', 'Moderate', 'Crowded', 'Full'].includes(crowd)) b.crowd = crowd;
+  else if (action === 'Emergency' || action === 'Breakdown') alert(req.user.name, action, b.no, note);
+  else return fail(res, 'Start the journey first, or check the input');
+  save(); res.json({ bus: b.no });
+});
+const staff = auth('officer', 'admin');
+app.get('/api/officer', staff, (req, res) => res.json({ alerts: db.alerts.filter(a => !a.done), skips: db.alerts.filter(a => a.type === 'Skipped stop').reduce((m, a) => { const k = a.bus + ' at ' + a.note; m[k] = (m[k] || 0) + 1; return m; }, {}), buses: db.buses.map(b => view(b)) }));
+app.post('/api/resolve', staff, (req, res) => { const a = db.alerts.find(x => x.id === req.body.id); if (a) a.done = true; save(); res.json({ ok: true }); });
+app.post('/api/notice', staff, (req, res) => { if (!text(req.body.text)) return fail(res, 'Write a message'); db.notices.push({ bus: text(req.body.bus, 20), text: text(req.body.text) }); save(); res.json({ ok: true }); });
+app.get('/api/csv', staff, (req, res) => {
+  const q = v => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+  res.type('text/csv').send([['time', 'type', 'bus', 'user', 'note'], ...db.alerts.map(a => [a.at, a.type, a.bus, a.user, a.note])].map(r => r.map(q).join(',')).join('\n'));
+});
+app.post('/api/admin/user', auth('admin'), (req, res) => {
+  if (!['passenger', 'driver', 'officer', 'admin'].includes(req.body.role)) return fail(res, 'Bad role');
+  const u = addUser(req.body, req.body.role); u.name ? res.json({ ok: true }) : fail(res, u);
+});
+app.post('/api/admin/route', auth('admin'), (req, res) => {
+  const stops = String(req.body.stops || '').trim().split('\n').map(l => { const [n, a, o] = l.split(','); return { name: text(n, 60), lat: parseFloat(a), lng: parseFloat(o) }; });
+  if (!text(req.body.name) || !text(req.body.city) || stops.length < 2 || stops.some(s => !s.name || !(Math.abs(s.lat) <= 90) || !(Math.abs(s.lng) <= 180))) return fail(res, 'Need a name, city and 2+ lines of Name,lat,lng');
+  db.routes.push({ id: db.routes.length + 1, name: text(req.body.name, 60), city: text(req.body.city, 40), stops }); save(); res.json({ ok: true });
+});
+app.post('/api/admin/bus', auth('admin'), (req, res) => {
+  const no = text(req.body.no, 15).toUpperCase(), route = db.routes.find(r => r.name === req.body.route), capacity = +req.body.capacity, driver = text(req.body.driver, 30);
+  if (!/^[A-Z0-9]{5,15}$/.test(no) || db.buses.some(b => b.no === no) || !route || !(capacity > 0) || !db.users.some(u => u.name === driver && u.role === 'driver') || db.buses.some(b => b.driver === driver))
+    return fail(res, 'Check: unique number, existing route name, capacity, and a driver with no bus');
+  db.buses.push({ no, route: route.id, driver, capacity, crowd: 'Empty', active: false, pos: null }); save(); res.json({ ok: true });
+});
+app.use(express.static('public'));
+app.listen(process.env.PORT || 3000, () => console.log('BusTrace on port ' + (process.env.PORT || 3000)));
+
+}
+ let code=200,out; const res={status(c){code=c;return this},type(){return this},json(d){out=d},send(d){out=d}};
+ for(const [m,p,h] of routes){ if(m!==method)continue;
+  for(const q of [].concat(p)){const x=path.match(new RegExp('^'+q.replace(':no','([^/]+)')+'$')); if(!x)continue;
+   const req={path,body:body||{},ip:'local',headers:{authorization:auth},params:{no:x[1]&&decodeURIComponent(x[1])},query:Object.fromEntries(new URLSearchParams(qs))};
+   let i=0;const next=()=>h[i++](req,res,next);next();return{code,out}}}
+ return{code:404,out:{error:'Not found'}}}
+</script>
+<script>
+const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const T={en:{},kn:{tag:'ನಿಮ್ಮ ಬಸ್ ಟ್ರ್ಯಾಕ್ ಮಾಡಿ',demo:'ಮಾದರಿ ಮಾಹಿತಿ',num:'ಬಸ್ ಸಂಖ್ಯೆಯಿಂದ ಹುಡುಕಿ',go:'ಟ್ರ್ಯಾಕ್',plan:'ಪ್ರಯಾಣ ಯೋಜನೆ',find:'ಬಸ್ ಹುಡುಕಿ',login:'ಲಾಗಿನ್',signup:'ನೋಂದಣಿ',Majestic:'ಮೆಜೆಸ್ಟಿಕ್',Jayanagar:'ಜಯನಗರ',Banashankari:'ಬನಶಂಕರಿ',Lalbagh:'ಲಾಲ್‌ಬಾಗ್'},
+hi:{tag:'अपनी बस ट्रैक करें',demo:'नमूना डेटा',num:'बस नंबर से खोजें',go:'ट्रैक करें',plan:'यात्रा की योजना',find:'बस खोजें',login:'लॉग इन',signup:'साइन अप',Majestic:'मैजेस्टिक',Jayanagar:'जयनगर',Banashankari:'बनशंकरी',Lalbagh:'लालबाग'}};
+const en={};document.querySelectorAll('[data-t]').forEach(e=>en[e.dataset.t]=e.textContent);
+const place=n=>{const k=n.replace(' (demo)','');return T[$('lang').value][k]?T[$('lang').value][k]+' (demo)':n};
+let token='',me={},stops=[],current='',timer,watch,queue=JSON.parse(localStorage.q||'[]');
+const say=m=>$('msg').textContent=m;
+async function api(path,body){const {code,out}=call(body?'POST':'GET','/api/'+path,body&&JSON.parse(JSON.stringify(body)),token);
+ if(code>=400)throw Error(out.error);return out}
+const run=f=>async()=>{try{say('');await f()}catch(e){say(e.message)}};
+let map,layer;if(window.L){map=L.map('map').setView([12.95,77.58],12);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);layer=L.layerGroup().addTo(map)}
+async function show(fit){if(!current)return;const b=await api('bus/'+encodeURIComponent(current));
+ if(map){layer.clearLayers();const pts=b.stops.map(s=>[s.lat,s.lng]);L.polyline(pts).addTo(layer);
+ b.stops.forEach(s=>L.circleMarker([s.lat,s.lng]).bindTooltip(esc(place(s.name))).addTo(layer));
+ if(b.pos)L.marker([b.pos.lat,b.pos.lng]).addTo(layer);if(fit)map.fitBounds(pts)}
+ $('info').innerHTML=`<h2>${esc(b.no)}: ${b.status}</h2><p>${esc(b.route)}. Crowd: <b>${b.crowd}</b>. Open alerts: ${b.alerts}</p>`+b.notices.map(n=>`<p><b>${esc(n)}</b></p>`).join('')+
+ b.stops.map(s=>`<div class="card"><div class="meter" style="--v:${s.chance};--c:${s.chance>=70?'#3ee68a':s.chance>=40?'#ffc247':'#ff6b7d'}"><b>${s.chance}%</b></div><b>📍 ${esc(place(s.name))}</b> ${s.eta==null?'no estimate':'about '+s.eta+' min away'}<br>Boarding chance ${s.chance}% (${s.label}). ${s.advice}<br><small>${s.reasons.join('. ')}</small></div>`).join('')}
+const track=no=>{current=no;clearInterval(timer);timer=setInterval(()=>show().catch(e=>say('No live updates: '+e.message)),4000);return show(true)};
+$('track').onclick=run(()=>track($('no').value.trim()));
+function fill(){const c=$('city').value;for(const id of ['from','to']){const v=$(id).value;$(id).innerHTML=[...new Set(stops.filter(r=>r.city===c).flatMap(r=>r.stops))].map(s=>`<option value="${esc(s)}">${esc(place(s))}</option>`).join('');if(v)$(id).value=v}}
+async function load(){stops=await api('stops');$('city').innerHTML=[...new Set(stops.map(r=>r.city))].map(c=>`<option>${esc(c)}</option>`).join('');fill()}
+$('city').onchange=fill;
+$('lang').onchange=()=>{const l=localStorage.lang=$('lang').value;document.documentElement.lang=l;document.querySelectorAll('[data-t]').forEach(e=>e.textContent=T[l][e.dataset.t]||en[e.dataset.t]);fill();show().catch(()=>{})};
+$('find').onclick=run(async()=>{const list=await api('plan?'+new URLSearchParams({city:$('city').value,from:$('from').value,to:$('to').value}));
+ const least=Math.min(...list.map(o=>o.legs.reduce((n,l)=>n+l.alerts,0))), time=o=>o.legs.reduce((n,l)=>n+(l.eta??30),0), fast=Math.min(...list.map(time));
+ $('plan').innerHTML=list.map(o=>`<div class="card">${o.legs.length>1?'One change':'Direct'}${time(o)===fast?', Fastest (rough)':''}${o.legs.reduce((n,l)=>n+l.alerts,0)===least?', Fewer safety alerts':''}<br>`+
+ o.legs.map(l=>`<button data-bus="${esc(l.no)}">${esc(l.no)}</button> from ${esc(place(l.at))}: ${l.chance}% ${l.label}`).join('<br>')+'</div>').join('')||'No direct or one-change buses found.'});
+document.addEventListener('click',e=>{const d=e.target.dataset;if(d.bus)run(()=>track(d.bus))();if(d.res)run(async()=>{await api('resolve',{id:+d.res});await officer()})();
+ if(d.drive)run(()=>drive(d.drive))()});
+const field=(id,ph)=>`<input id="${id}" placeholder="${ph}" aria-label="${ph}"> `;
+const btn=(id,label)=>`<button id="${id}">${label}</button> `;
+async function flush(){while(queue.length){await api('driver',queue[0]);queue.shift();localStorage.q=JSON.stringify(queue)}}
+async function drive(a){if(a==='gps'){if(watch!=null)return say('Already sharing');watch=navigator.geolocation.watchPosition(async p=>{queue.push({action:'gps',lat:p.coords.latitude,lng:p.coords.longitude});queue=queue.slice(-200);localStorage.q=JSON.stringify(queue);
+ try{await flush();say('Location sent')}catch(e){say('Queued '+queue.length+': '+e.message)}},e=>say('Location not available: '+e.message+'. Allow location in browser settings.'),{enableHighAccuracy:true});return}
+ const body=['start','end','Emergency','Breakdown'].includes(a)?{action:a,note:$('note').value}:{action:'crowd',crowd:a};
+ if(a==='end'&&watch!=null){navigator.geolocation.clearWatch(watch);watch=null;queue=[];localStorage.q='[]'}
+ await api('driver',body);say('Saved')}
+async function officer(){const d=await api('officer');$('list').innerHTML='<h3>Open alerts</h3>'+(d.alerts.map(a=>`<p>${esc(a.type)} ${esc(a.bus)} by ${esc(a.user)}: ${esc(a.note)} <button data-res="${a.id}">Resolve</button></p>`).join('')||'None')+
+ '<h3>Skipped stops</h3>'+(Object.entries(d.skips).map(([k,n])=>`<p>${esc(k)}: ${n} time(s)</p>`).join('')||'None')+'<h3>Fleet</h3>'+d.buses.map(b=>`<p><button data-bus="${esc(b.no)}">${esc(b.no)}</button> ${b.status}, ${b.crowd}</p>`).join('')}
+function panel(){const r=me.role;let h=`<p>Signed in as ${esc(me.name)} (${r})</p>`;
+ if(r==='passenger')h+=btn('wait','I’m waiting here (From stop)')+btn('missed','Missed or couldn’t board')+'<br>'+field('note','What happened?')+btn('inc','Report incident')+btn('sos','SOS');
+ if(r==='driver')h+=[['start','Start journey'],['gps','Enable location sharing'],['end','End journey'],['Empty','Empty'],['Moderate','Moderate'],['Crowded','Crowded'],['Full','Full'],['Breakdown','Breakdown'],['Emergency','Emergency']].map(([a,l])=>`<button data-drive="${a}">${l}</button> `).join('')+field('note','Note');
+ if(r==='officer'||r==='admin')h+=field('ann','Announcement to all')+btn('pub','Publish')+btn('csv','Download history CSV')+btn('ref','Refresh')+'<div id="list"></div>';
+ if(r==='admin')h+='<h3>Add user</h3>'+field('nu','Username')+field('np','Password')+'<select id="nr"><option>driver</option><option>officer</option><option>passenger</option><option>admin</option></select>'+btn('au','Add user')+
+ '<h3>Add route</h3>'+field('rn','Route name')+field('rc','City')+'<textarea id="rs" rows="3" placeholder="Name,lat,lng (one per line)"></textarea>'+btn('ar','Add route')+
+ '<h3>Register bus</h3>'+field('bn','Bus number')+field('br','Route name')+field('bd','Driver')+field('bc','Capacity')+btn('ab','Register bus');
+ $('panel').innerHTML=h;
+ const on=(id,f)=>{if($(id))$(id).onclick=run(f)}, send=async(p,b)=>{await api(p,b);say('Done');await load()};
+ on('wait',()=>send('wait',{stop:$('from').value}));on('missed',async()=>{$('find').click();say('Showing other options')});
+ for(const [id,type] of [['inc','Incident'],['sos','SOS']])on(id,()=>send('report',{type,bus:current,note:$('note').value}));
+ on('pub',()=>send('notice',{text:$('ann').value}));on('ref',officer);
+ on('csv',async()=>{const t=await api('csv');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t]));a.download='history.csv';a.click()});
+ on('au',()=>send('admin/user',{name:$('nu').value,password:$('np').value,role:$('nr').value}));
+ on('ar',()=>send('admin/route',{name:$('rn').value,city:$('rc').value,stops:$('rs').value}));
+ on('ab',()=>send('admin/bus',{no:$('bn').value,route:$('br').value,driver:$('bd').value,capacity:$('bc').value}));
+ if($('list'))officer().catch(e=>say(e.message))}
+function enter(user){document.body.classList.remove('gate');$('guest').hidden=true;
+ if(user){for(const id of ['u','p','in','up'])$(id).hidden=true;$('out').hidden=false}
+ if(map){map.invalidateSize();show(true).catch(e=>say(e.message))}}
+$('guest').onclick=()=>enter(false);$('out').onclick=()=>location.reload();
+for(const [id,p] of [['in','login'],['up','signup']])$(id).onclick=run(async()=>{me=await api(p,{name:$('u').value,password:$('p').value});token=me.token;panel();enter(true)});
+const get=(k,d)=>{try{return JSON.parse(localStorage[k])}catch{return d}}, put=(k,v)=>localStorage[k]=JSON.stringify(v);
+// Offline: keep the last answer for searches and label it as cached.
+const liveApi=api;api=async(path,body)=>{try{const d=await liveApi(path,body);if(!body&&/^(stops|bus|plan)/.test(path))put('c:'+path,d);return d}
+ catch(e){const d=get('c:'+path);if(!(e instanceof TypeError)||!d)throw e;say('Offline: live bus updates unavailable');
+ if(d.stops&&d.no){d.status='Cached, not live';d.pos=null;d.stops.forEach(s=>s.eta=null)}return d}};
+function pass(city){const p=get('pass');if(!p)return null;const [d,m,y]=p.date.split('-').map(Number),days=Math.ceil((new Date(y,m-1,d,23,59)-Date.now())/864e5)-1;return{...p,days,ok:days>=0&&p.city.toLowerCase()===String(city).toLowerCase()}}
+function passInfo(){const p=pass($('city').value);$('pi').textContent=p?`${p.type} pass (demo rule): ${p.ok?'valid':'not valid'} in ${$('city').value}. `+(p.days<0?'Expired.':p.days<=7?`Expires in ${p.days} day(s).`:''):'No pass saved.';
+ $('plan').style.display=$('po').checked&&!(p&&p.ok)?'none':''}
+$('ps').onclick=()=>{const date=$('pd').value.trim();if(!/^\d{2}-\d{2}-\d{4}$/.test(date))return say('Use DD-MM-YYYY');put('pass',{type:$('pt').value,date,city:$('pc').value.trim()});passInfo()};
+$('po').onchange=passInfo;
+const baseShow=show;show=async fit=>{await baseShow(fit);if(!current)return;const b=await api('bus/'+encodeURIComponent(current)),p=pass(b.city);
+ $('info').insertAdjacentHTML('afterbegin',`<p><b>Reality check:</b> ${esc(b.reality||'No data')}${b.status==='Simulated'?' This is a simulated demo bus.':''}</p><p>Pass (demo rule): ${p&&p.ok?'valid':'not valid or not saved'}</p>`);passInfo()};
+const favs=()=>$('favs').innerHTML=get('favs',[]).map(n=>`<button data-bus="${esc(n)}">★ ${esc(n)}</button> `).join('');
+const link=()=>location.origin+location.pathname+'?bus='+encodeURIComponent(current);
+$('fav').onclick=()=>{put('favs',[...new Set([...get('favs',[]),current])]);favs()};
+$('qr').onclick=()=>{$('extra').innerHTML='';if(!window.QRCode)return say('QR needs internet');const q=document.createElement('div');q.style.cssText='background:#fff;padding:12px;width:160px';$('extra').append(q);new QRCode(q,{text:link(),width:160,height:160})};
+$('share').onclick=run(async()=>{if(navigator.share)await navigator.share({url:link()});else{await navigator.clipboard.writeText(link());say('Link copied')}});
+$('seen').onclick=run(async()=>{await api('confirm',{bus:current});await show();say('Thanks, sighting recorded')});
+$('near').onclick=()=>navigator.geolocation.getCurrentPosition(p=>{const km=s=>Math.hypot(s.lat-p.coords.latitude,(s.lng-p.coords.longitude)*.975)*111;
+ const all=[...new Map(stops.flatMap(r=>r.points).map(s=>[s.name,s])).values()].sort((a,b)=>km(a)-km(b)).slice(0,4);
+ $('extra').innerHTML=all.map(s=>`<p>${esc(place(s.name))}: ${km(s).toFixed(1)} km (straight line)</p>`).join('')},()=>say('Allow location to see nearby stops'));
+$('voice').onclick=()=>{const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return say('Voice search is not supported here. Type the number.');const r=new R();r.lang='en-IN';r.onresult=e=>{$('no').value=e.results[0][0].transcript.replace(/\W/g,'').toUpperCase();$('track').click()};r.onerror=()=>say('Could not hear you');r.start()};
+function contact(){const c=get('contact');$('ti').innerHTML=c?`${esc(c.name)}: <a style="color:#4fe3ff" href="tel:${esc(c.phone)}">Call</a> <a style="color:#4fe3ff" href="sms:${esc(c.phone)}?body=${encodeURIComponent('I need help. '+link())}">Send SMS</a>`:''}
+$('ts').onclick=()=>{const phone=$('tp').value.replace(/[^\d+]/g,'');if(phone.length<8)return say('Enter a valid phone number');put('contact',{name:$('tn').value,phone});contact()};
+favs();contact();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+let need=1;const innerApi=api;api=(p,b)=>innerApi(!b&&/^(bus|plan)/.test(p)?p+(p.includes('?')?'&':'?')+'need='+need:p,b);
+for(const id of ['w1','w2','w3'])$(id).onchange=run(async()=>{need=Math.max(1,+$('w1').value+ +$('w2').value+2*$('w3').value);$('plan').innerHTML='';await show()});
+async function score(){const d=await api('score');$('score').innerHTML=d.total?`<p class="big">${Math.round(100*d.right/d.total)}%</p><p>Predictions right: ${d.right} of ${d.total}</p>`:'<p>No answers yet. Yours will be the first.</p>'}
+const prevShow=show;show=async fit=>{await prevShow(fit);if(!current)return;const b=await api('bus/'+encodeURIComponent(current)),v=$('ms').value;
+ $('ms').innerHTML=b.stops.map(s=>`<option value="${esc(s.name)}">${esc(place(s.name))}</option>`).join('');if(b.stops.some(s=>s.name===v))$('ms').value=v};
+for(const [id,boarded] of [['yes',true],['no2',false]])$(id).onclick=run(async()=>{const b=await api('bus/'+encodeURIComponent(current));
+ await api('outcome',{bus:b.no,boarded,chance:b.stops.find(s=>s.name===$('ms').value).chance});await score();say('Thanks, answer saved')});
+$('skip').onclick=run(async()=>{await api('report',{type:'Skipped stop',bus:current,note:$('ms').value});say('Skipped stop reported')});
+score().catch(()=>{});
+run(async()=>{await load();$('lang').value=localStorage.lang||'en';$('lang').onchange();await track(new URLSearchParams(location.search).get('bus')||'KA00DEMO01');passInfo()})();
+</script></html>
